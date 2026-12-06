@@ -30,3 +30,9 @@ data/prediction_logs.csv
 # IDE
 .vscode/
 .idea/
+
+# Generated reports
+reports/
+
+# Temporary backups
+*.save
