@@ -1,33 +1,103 @@
 
 import pandas as pd
+import pytest
+from pathlib import Path
 
 from predictor import predict_transaction
 
 
-# Load dataset
-df = pd.read_csv("data/transactions.csv")
+# ============================================================
+# TEST CONFIGURATION
+# ============================================================
+
+BASE_DIR = Path(__file__).resolve().parent
+DATA_PATH = BASE_DIR / "data" / "transactions.csv"
 
 
-# Select one known fraudulent transaction
-fraud_transaction = df[
-    df["is_fraud"] == 1
-].iloc[0]
+@pytest.fixture(scope="module")
+def transactions():
+    """Load the synthetic transaction dataset once."""
+
+    df = pd.read_csv(DATA_PATH)
+
+    assert not df.empty
+    assert "is_fraud" in df.columns
+
+    return df
 
 
-# Keep the original label only for test comparison
-actual_label = int(fraud_transaction["is_fraud"])
+# ============================================================
+# TEST 1: MODEL PREDICTION FOR NORMAL AND FRAUDULENT SAMPLES
+# ============================================================
 
-transaction = fraud_transaction.drop(
-    labels=["transaction_id", "is_fraud"]
-).to_dict()
+@pytest.mark.parametrize("label", [0, 1])
+def test_predict_transaction_returns_valid_result(transactions, label):
+    """Verify that the model returns a valid prediction."""
+
+    sample = transactions[
+        transactions["is_fraud"] == label
+    ].iloc[0]
+
+    transaction = sample.drop(
+        labels=["transaction_id", "is_fraud"]
+    ).to_dict()
+
+    result = predict_transaction(transaction)
+
+    # Check result structure
+    assert isinstance(result, dict)
+
+    expected_keys = {
+        "fraud_probability",
+        "prediction",
+        "risk_level",
+        "threshold",
+    }
+
+    assert expected_keys.issubset(result.keys())
+
+    # Check probability range
+    probability = result["fraud_probability"]
+
+    assert isinstance(probability, (int, float))
+    assert 0 <= probability <= 1
+
+    # Check prediction class
+    assert result["prediction"] in ["NORMAL", "FRAUD"]
+
+    # Check risk category
+    assert result["risk_level"] in ["LOW", "MEDIUM", "HIGH"]
+
+    # Check threshold
+    assert 0 <= result["threshold"] <= 1
+
+    # Check prediction consistency with threshold
+    expected_prediction = (
+        "FRAUD"
+        if probability >= result["threshold"]
+        else "NORMAL"
+    )
+
+    assert result["prediction"] == expected_prediction
 
 
-# Run prediction
-result = predict_transaction(transaction)
+# ============================================================
+# TEST 2: DATASET AVAILABILITY
+# ============================================================
+
+def test_dataset_exists():
+    """Verify that the transaction dataset exists."""
+
+    assert DATA_PATH.exists()
 
 
-print("\nACTUAL LABEL:")
-print("FRAUD" if actual_label == 1 else "NORMAL")
+# ============================================================
+# TEST 3: DATASET LABELS
+# ============================================================
 
-print("\nPREDICTION:")
-print(result)
+def test_dataset_contains_both_classes(transactions):
+    """Verify that normal and fraudulent samples are available."""
+
+    labels = set(transactions["is_fraud"].unique())
+
+    assert labels == {0, 1}
