@@ -1,0 +1,32 @@
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Generated ML artifacts
+model.joblib
+*.pkl
+*.joblib
+
+# Monitoring generated files
+data/baseline.json
+data/prediction_logs.csv
+
+# MacOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
